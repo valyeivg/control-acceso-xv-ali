@@ -6,36 +6,65 @@
   <meta name="viewport"
         content="width=device-width, initial-scale=1">
 
-  <title>Control de acceso XV Ali</title>
+  <title>Control de acceso QR - XV Ali</title>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
   <style>
     body {
       font-family: Arial, sans-serif;
       background: #f4f6fa;
-      padding: 20px;
+      padding: 18px;
       max-width: 500px;
       margin: auto;
-      text-align: center;
     }
 
     h2 {
+      text-align: center;
       color: #17365d;
+    }
+
+    .panel {
+      background: white;
+      padding: 20px;
+      border-radius: 14px;
+      margin-top: 15px;
+    }
+
+    button, input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 14px;
+      margin: 7px 0;
+      font-size: 16px;
+      border-radius: 8px;
     }
 
     button {
       background: #17365d;
       color: white;
-      padding: 15px;
       border: none;
-      border-radius: 8px;
-      width: 100%;
-      font-size: 16px;
-      margin: 10px 0;
+      cursor: pointer;
     }
 
-    video {
+    button:disabled {
+      opacity: .5;
+    }
+
+    input {
+      border: 1px solid #ccd5e0;
+      text-align: center;
+      font-size: 26px;
+      letter-spacing: 5px;
+    }
+
+    #reader {
       width: 100%;
-      border-radius: 12px;
+    }
+
+    #mensaje {
+      white-space: pre-wrap;
+      line-height: 1.5;
     }
   </style>
 </head>
@@ -44,62 +73,140 @@
 
   <h2>Control de acceso QR · XV Ali</h2>
 
-  <p>Prueba de cámara - GitHub Pages</p>
+  <div class="panel">
 
-  <button onclick="abrirCamara()">
-    Activar cámara
-  </button>
+    <h3>Escáner de invitaciones</h3>
 
-  <video id="video" autoplay playsinline muted></video>
+    <button id="iniciar" onclick="iniciarCamara()">
+      Escanear QR
+    </button>
 
-  <button onclick="cerrarCamara()">
-    Detener cámara
-  </button>
+    <div id="reader"></div>
 
-  <p id="mensaje">Esperando prueba...</p>
+    <button id="detener"
+            onclick="detenerCamara()"
+            disabled>
+      Detener cámara
+    </button>
 
-  <script>
-    let stream = null;
+    <label>Token detectado</label>
 
-    async function abrirCamara() {
-      const mensaje = document.getElementById('mensaje');
+    <input id="token"
+           type="text"
+           inputmode="numeric"
+           maxlength="6"
+           readonly>
 
-      try {
-        cerrarCamara();
+  </div>
 
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: 'environment' }
-          },
-          audio: false
-        });
+  <div class="panel" id="mensaje">
+    Listo para escanear invitaciones.
+  </div>
 
-        document.getElementById('video').srcObject = stream;
+<script>
 
-        mensaje.textContent =
-          'CÁMARA FUNCIONANDO CORRECTAMENTE';
+let scanner = null;
+let activo = false;
 
-        mensaje.style.color = 'green';
+const $ = id => document.getElementById(id);
 
-      } catch (error) {
-        mensaje.textContent =
-          error.name + ': ' + error.message;
+function mensaje(texto, error = false) {
+  $('mensaje').textContent = texto;
+  $('mensaje').style.color =
+    error ? '#b00020' : '#147d35';
+}
 
-        mensaje.style.color = 'red';
-      }
+async function iniciarCamara() {
+
+  if (scanner) return;
+
+  $('token').value = '';
+  $('iniciar').disabled = true;
+
+  try {
+
+    scanner = new Html5Qrcode('reader');
+
+    activo = true;
+
+    await scanner.start(
+      { facingMode: 'environment' },
+      {
+        fps: 10,
+        qrbox: (w, h) => {
+          const lado = Math.floor(Math.min(w, h) * 0.75);
+          return { width: lado, height: lado };
+        }
+      },
+      async texto => {
+
+        if (!activo) return;
+
+        const token = texto.trim();
+
+        if (!/^[1-9][0-9]{5}$/.test(token)) {
+          mensaje(
+            'QR inválido. Se esperaba un token de 6 dígitos.',
+            true
+          );
+          return;
+        }
+
+        activo = false;
+
+        $('token').value = token;
+
+        await detenerCamara();
+
+        mensaje(
+          'QR LEÍDO CORRECTAMENTE\n' +
+          'Token: ' + token
+        );
+      },
+      () => {}
+    );
+
+    if (activo) {
+      $('detener').disabled = false;
+      mensaje('Cámara activa. Escanea una invitación.');
     }
 
-    function cerrarCamara() {
-      if (stream) {
-        stream.getTracks().forEach(t => t.stop());
-        stream = null;
-      }
+  } catch (error) {
 
-      document.getElementById('video').srcObject = null;
-      document.getElementById('mensaje').textContent =
-        'Cámara detenida';
-    }
-  </script>
+    await detenerCamara();
+
+    mensaje(
+      'Error de cámara: ' +
+      (error.message || String(error)),
+      true
+    );
+  }
+}
+
+async function detenerCamara() {
+
+  activo = false;
+
+  if (scanner) {
+
+    try {
+      await scanner.stop();
+    } catch (e) {}
+
+    try {
+      scanner.clear();
+    } catch (e) {}
+
+    scanner = null;
+  }
+
+  $('iniciar').disabled = false;
+  $('detener').disabled = true;
+
+  mensaje('Cámara detenida.');
+}
+
+</script>
 
 </body>
 </html>
