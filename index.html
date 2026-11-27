@@ -1,0 +1,105 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title>Control de acceso XV Ali</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6fa;
+      padding: 20px;
+      max-width: 500px;
+      margin: auto;
+      text-align: center;
+    }
+
+    h2 {
+      color: #17365d;
+    }
+
+    button {
+      background: #17365d;
+      color: white;
+      padding: 15px;
+      border: none;
+      border-radius: 8px;
+      width: 100%;
+      font-size: 16px;
+      margin: 10px 0;
+    }
+
+    video {
+      width: 100%;
+      border-radius: 12px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h2>Control de acceso QR · XV Ali</h2>
+
+  <p>Prueba de cámara - GitHub Pages</p>
+
+  <button onclick="abrirCamara()">
+    Activar cámara
+  </button>
+
+  <video id="video" autoplay playsinline muted></video>
+
+  <button onclick="cerrarCamara()">
+    Detener cámara
+  </button>
+
+  <p id="mensaje">Esperando prueba...</p>
+
+  <script>
+    let stream = null;
+
+    async function abrirCamara() {
+      const mensaje = document.getElementById('mensaje');
+
+      try {
+        cerrarCamara();
+
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: 'environment' }
+          },
+          audio: false
+        });
+
+        document.getElementById('video').srcObject = stream;
+
+        mensaje.textContent =
+          'CÁMARA FUNCIONANDO CORRECTAMENTE';
+
+        mensaje.style.color = 'green';
+
+      } catch (error) {
+        mensaje.textContent =
+          error.name + ': ' + error.message;
+
+        mensaje.style.color = 'red';
+      }
+    }
+
+    function cerrarCamara() {
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+
+      document.getElementById('video').srcObject = null;
+      document.getElementById('mensaje').textContent =
+        'Cámara detenida';
+    }
+  </script>
+
+</body>
+</html>
